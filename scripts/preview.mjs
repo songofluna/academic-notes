@@ -60,6 +60,11 @@ data += '\nwindow.CHAPTER3_DEMO_SRCDOC = ' + JSON.stringify(chapter3Demos).repla
 const chapter4Demos = {};
 for (const name of ['rejection-sampling', 'monte-carlo-se', 'markov-chain', 'gibbs-gaussian', 'mcmc-mixing', 'langevin-bias']) chapter4Demos[name] = await packDemo(name);
 data += '\nwindow.CHAPTER4_DEMO_SRCDOC = ' + JSON.stringify(chapter4Demos).replace(/</g, '\\u003c') + ';\n';
+const pixelOrderingDemos = {};
+for (const name of ['pixel-ordering-mask-inspector', 'pixel-ordering-order-explorer']) {
+  pixelOrderingDemos[name] = await packDemo(name);
+}
+data += '\nwindow.PIXEL_ORDERING_DEMO_SRCDOC = ' + JSON.stringify(pixelOrderingDemos).replace(/</g, '\\u003c') + ';\n';
 const img=await readFile(join(root,'assets','hero-photo.webp'));
 const inlineImage='data:image/webp;base64,'+img.toString('base64');
 // site config references to /assets work in the packed HTML without companion files.
