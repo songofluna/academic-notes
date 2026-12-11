@@ -1,23 +1,23 @@
 ---
 slug: pixel-ordering-mnist
-title: Does Pixel Ordering Matter in Autoregressive Image Generation?
+title: "프로젝트: Does Pixel Ordering Matter in Autoregressive Image Generation?"
 date: 2026-12-11
 summary: Comparing raster and spiral pixel orderings on MNIST and shifted MNIST.
 tags: PixelCNN, MNIST, Autoregressive Models
 published: true
+featured: false
 ---
-
 *An Empirical Study on Original and Shifted MNIST*
 
 ## 1. Motivation
 
-PixelCNN은 이미지의 픽셀을 일정한 순서에 따라 하나씩 생성하는 자기회귀 생성모델(Autoregressive Generative Model)이다. 일반적으로는 이미지의 왼쪽 위에서 시작해 오른쪽으로 이동하고, 한 행이 끝나면 다음 행으로 내려가는 Raster Order를 사용한다.
+PixelCNN은 이미지의 픽셀을 일정한 순서에 따라 하나씩 생성하는 Autoregressive Generative Model이다. 일반적으로는 이미지의 왼쪽 위에서 시작해 오른쪽으로 이동하고, 한 행이 끝나면 다음 행으로 내려가는 Raster Order를 사용한다.
 
 PixelCNN을 공부하면서 한 가지 의문이 생겼다. 왜 굳이 Raster Order로 이미지를 생성할까?
 
-예를 들어 MNIST 데이터셋을 생각해 보자. 손글씨 숫자는 대부분 이미지의 중앙에 위치하고, 왼쪽 위를 비롯한 가장자리 픽셀은 거의 항상 0이다. 그렇다면 어차피 0이 나올 가능성이 매우 높은 픽셀부터 생성하는 것이 얼마나 의미가 있을까?
+예를 들어 MNIST 데이터셋을 생각해 보면, 손글씨 숫자는 대부분 이미지의 중앙에 위치하고, 왼쪽 위를 비롯한 가장자리 픽셀은 거의 항상 0이다. 그렇다면 어차피 0이 나올 가능성이 매우 높은 픽셀부터 생성하는 것이 얼마나 의미가 있을까?
 
-오히려 숫자의 형태와 관련된 정보가 상대적으로 많은 중앙 픽셀부터 생성하는 것이 더 유리할 수도 있겠다는 생각이 들었다. 중앙에서 먼저 숫자의 형태를 결정한다면, 이후 픽셀들은 이미 생성된 정보를 바탕으로 예측할 수 있으므로 전체적인 이미지 생성 품질도 좋아질 수 있지 않을까?
+오히려 막연하게 숫자의 형태와 관련된 정보가 상대적으로 많은 중앙 픽셀부터 생성하는 것이 더 유리할 수도 있겠다는 생각이 들었다. 중앙에서 먼저 숫자의 형태를 결정한다면, 이후 픽셀들은 이미 생성된 정보를 바탕으로 예측할 수 있으므로 전체적인 이미지 생성 품질도 좋아질 수 있지 않을까?
 
 이때 중앙에서 시작해 바깥으로 확장하는 가장 자연스러운 방법으로 떠올린 것이 Spiral Order였다. 이미지의 중앙에서 출발해 나선형으로 주변 픽셀을 차례대로 생성하는 방식이다.
 
@@ -32,9 +32,9 @@ PixelCNN을 공부하면서 한 가지 의문이 생겼다. 왜 굳이 Raster Or
 
 먼저 첫 번째 질문부터 살펴보고자 한다.
 
-## 2. My Initial Approach
+## 2.Initial Approach
 
-### 2.1. 기존 PixelCNN의 Mask를 그대로 사용할 수 있을까?
+### 2.1. 기존 PixelCNN의 Mask를 그대로 사용할 수 있을지에 대한 여부
 
 Spiral Order를 구현하기 위해 먼저 생각해 본 것은 기존 PixelCNN의 Masked Convolution을 어떻게 수정할 것인가였다.
 
@@ -94,9 +94,9 @@ $$
 
 생성 순서를 나타내는 배열만 바꾸면 이에 대응하는 마스크도 자동으로 생성할 수 있는 것이다.
 
-### 2.3. 여러 층을 쌓으면 어떻게 될까?
+### 2.3. 여러 층을 쌓는 경우
 
-다음으로 고민했던 부분은 여러 합성곱 층을 쌓았을 때의 문제였다.
+다음으로 고민했던 부분은 여러 Convolution 층을 쌓았을 때의 문제였다.
 
 기존 PixelCNN에서는 첫 번째 층에 Mask A를 사용하고, 이후 층에는 Mask B를 사용한다.
 
