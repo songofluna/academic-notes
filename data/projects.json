@@ -1,5 +1,11 @@
 [
   {
+    "title": "Does Pixel Ordering Matter in Autoregressive Image Generation?",
+    "description": "Comparing raster and spiral pixel orderings on MNIST and shifted MNIST.",
+    "stack": "PixelCNN · MNIST",
+    "url": "#/articles/pixel-ordering-mnist"
+  },
+  {
     "title": "수학·머신러닝 개념 시각화",
     "description": "확률분포와 최적화 과정을 화면에서 직접 확인하는 실험 모음. 실제 프로젝트를 작성하면 이 예시를 교체하세요.",
     "stack": "JavaScript · Mathematics",
