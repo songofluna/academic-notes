@@ -34,6 +34,10 @@ test('portable preview preserves JavaScript/LaTeX dollars and embeds a working M
   assert.match(html, /window\.MnistLab =/);
   assert.match(html, /window\.MnistModel =/);
   assert.match(html, /window\.MnistInk =/);
+  assert.doesNotMatch(html, /window\.(Handwriting|DigitModel)\s*=|assets\/(studio|digit-model)\.js/);
+  for (const name of ['studio.js', 'digit-model.js']) {
+    await assert.rejects(readFile(join(dir,'dist/assets',name)), {code:'ENOENT'});
+  }
   assert.doesNotMatch(html, /(?:href|src)="assets\/mnist-/);
   for (const filename of ['model.f32','samples.bin','meta.json']) {
     const original = await readFile(join(source,'assets/mnist-vae',filename));

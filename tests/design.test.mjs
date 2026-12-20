@@ -19,12 +19,14 @@ test('Home density integrates to one when the component means coincide and separ
 
 test('Playground links every standalone experiment and the original KL renderer',async()=>{
   const app=await src('app.js');
-  const labs=runInNewContext(app.slice(app.indexOf('  const toolsByTopic='),app.indexOf('  const studioLink'))+'labs');
+  const labs=runInNewContext(app.slice(app.indexOf('  const toolsByTopic='),app.indexOf('  function renderPlayground'))+'labs');
   const demos=(await readdir(new URL('../demos/',import.meta.url))).filter(f=>f.endsWith('.html'));
   assert.deepEqual(Object.keys(labs).sort(),[...demos.map(f=>f.slice(0,-5)),'normal-kl'].sort());
   for(const file of demos)assert.match(await src('demos/'+file),/href="demo-theme.css"/);
   const html=await src('index.html');
-  assert.match(html,/assets\/studio.js/);
+  assert.match(html,/assets\/mnist-lab\.js/);
+  assert.doesNotMatch(app+html,/Generative Model Studio|Personal academic notes|Handwriting\.|UCI Optdigits/i);
+  assert.match(html,/class="back-top"/);
   assert.match(html,/href="#\/playground"/);
 });
 
