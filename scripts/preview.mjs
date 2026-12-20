@@ -4,9 +4,6 @@ import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 let html=await readFile(join(root,'index.html'),'utf8');
-// The standalone file keeps the generator available without a server.
-html=html.replace('<script src="assets/studio.js" defer></script>',
-  '<script src="assets/digit-model.js" defer></script><script src="assets/studio.js" defer></script>');
 let css=await readFile(join(root,'styles.css'),'utf8');
 css+='\n'+await readFile(join(root,'assets/mnist-lab.css'),'utf8');
 html=html.replace('<link rel="stylesheet" href="assets/mnist-lab.css">','');
@@ -17,7 +14,7 @@ for(const font of ['bricolagegrotesque','sourcesans3']) {
   css=css.replaceAll(path,uri);
   demoTheme=demoTheme.replaceAll('../'+path,uri);
 }
-for (const [path, attributes] of [['assets/content-model.js','defer'], ['assets/fold.js','defer'], ['assets/digit-model.js','defer'], ['assets/studio.js','defer'], ['assets/mnist-model.js','defer'], ['assets/mnist-ink.js','defer'], ['assets/mnist-lab.js','defer'], ['assets/vendor/prism.js','data-manual defer']]) {
+for (const [path, attributes] of [['assets/content-model.js','defer'], ['assets/fold.js','defer'], ['assets/mnist-model.js','defer'], ['assets/mnist-ink.js','defer'], ['assets/mnist-lab.js','defer'], ['assets/vendor/prism.js','data-manual defer']]) {
   const source=await readFile(join(root,path),'utf8');
   html=html.replace(`<script src="${path}" ${attributes}></script>`,()=>`<script data-manual>\n${source.replace(/<\/script/gi,'<\\/script')}\n</script>`);
 }

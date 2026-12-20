@@ -91,7 +91,9 @@ const publishedArticles = articles.filter(a => a.published && !a.draft);
 await rm(out,{recursive:true,force:true});
 await mkdir(out,{recursive:true});
 for(const name of ['index.html','styles.css','app.js']) await cp(join(root,name),join(out,name));
-await cp(join(root,'assets'),join(out,'assets'),{recursive:true});
+// Retain the Optdigits experiment for reproducibility outside the public build.
+const retired = new Set(['studio.js','digit-model.js'].map(name => join(root,'assets',name)));
+await cp(join(root,'assets'),join(out,'assets'),{recursive:true,filter:src=>!retired.has(src)});
 // Keep images/ links valid both beside the source Markdown and under the Pages base path.
 await cp(join(root,'content/notes/images'),join(out,'images'),{recursive:true}).catch(error=>{
   if(error.code!=='ENOENT') throw error;
