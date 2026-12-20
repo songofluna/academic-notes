@@ -31,6 +31,16 @@ test('portable preview preserves JavaScript/LaTeX dollars and embeds a working M
   const dataScript = scripts.find(script => script.includes('window.SITE_DATA ='));
   const context = { window: {} };
   runInNewContext(dataScript, context);
+  assert.match(html, /window\.MnistLab =/);
+  assert.match(html, /window\.MnistModel =/);
+  assert.match(html, /window\.MnistInk =/);
+  assert.doesNotMatch(html, /(?:href|src)="assets\/mnist-/);
+  for (const filename of ['model.f32','samples.bin','meta.json']) {
+    const original = await readFile(join(source,'assets/mnist-vae',filename));
+    const built = await readFile(join(dir,'dist/assets/mnist-vae',filename));
+    assert.deepEqual(built,original);
+    assert.deepEqual(Buffer.from(context.window.MNIST_PACKED[filename],'base64'),original);
+  }
   const demo = context.window.MH_DEMO_SRCDOC;
   assert.match(demo, /function generateChain/);
   assert.doesNotMatch(demo, /import .* from '\.\/mh-kernel\.mjs'/);
