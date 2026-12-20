@@ -88,7 +88,7 @@
     $('site-brand').innerHTML=brand(site().siteName || 'notes.');
     $('primary-nav').innerHTML=menus.map(([name,url])=>`<a href="#${url}" ${path===url || path.startsWith(url+'/') && url!=='/' || url==='/notes' && path.startsWith('/courses/') || url==='/playground' && path==='/experiments' ? 'aria-current="page"':''}>${esc(name)}</a>`).join('') + `<a href="${path.startsWith('/articles') ? CMS_NOTES_URL.replace('/notes','/articles') : CMS_NOTES_URL}" class="nav-write" target="_blank" rel="noopener noreferrer">Write ↗</a>`;
     document.title=`${site().siteName || 'notes.'} — ${path==='/'?'Study Notes':path.includes('editor')?'Editor':(path.split('/')[1]||'Notes')}`;
-    $('footer-note').textContent='Personal academic notes · '+(localCount() ? 'Local editing preview (not yet published)' : 'Statistics & Machine Learning');
+    $('footer-note').hidden=!localCount();
   }
   function pageLead(label,title,description,extra='') {
     return `<div class="page-lead">${label?`<span class="overline">${esc(label)}</span>`:''}<h1>${esc(title)}</h1>${description?`<p class="lead-text">${esc(description)}</p>`:''}${extra}</div>`;
@@ -233,7 +233,6 @@
     const all=publicNotes();
     return `<details class="course-nav" open><summary>Courses</summary><nav aria-label="Courses"><a href="#/notes" ${!active?'aria-current="page"':''}>All notes <span>${all.length}</span></a>${courses(all).map(c=>`<a href="#/courses/${encodeURIComponent(c.id)}" ${active===c.id?'aria-current="page"':''}>${esc(c.title)} <span>${c.notes.length}</span></a>`).join('')}</nav></details>`;
   }
-  const studioSlug='generative-model-studio';
   const mnistSlug='mnist-vae';
   const toolsByTopic=[
     ['Distributions', {'normal-kl':'Gaussian KL divergence','empirical-distribution':'Empirical distribution','jensen-log':"Jensen’s inequality"}],
@@ -242,21 +241,25 @@
     ['Autoregression', {'made-mask-explorer':'MADE masks','pixelcnn-blind-spot':'PixelCNN blind spots','gated-pixelcnn-stacks':'Gated PixelCNN','wavenet-dilation':'WaveNet dilation','pixel-ordering-order-explorer':'Pixel ordering','pixel-ordering-mask-inspector':'Mask inspector'}],
   ];
   const labs=Object.fromEntries(toolsByTopic.flatMap(([,items])=>Object.entries(items)));
-  const studioLink = () => `<a href="#/playground/${studioSlug}" class="studio-link">
-      ${Handwriting.strip()}<span>Generative Model Studio <span aria-hidden="true">↗</span></span>
+  const mnistLink = () => `<a href="#/playground/${mnistSlug}" class="mnist-link">
+      <div class="digit-strip" data-mnist-strip aria-hidden="true"></div>
+      <span>MNIST VAE <span aria-hidden="true">↗</span></span>
     </a>`;
   function renderPlayground(id) {
+    if(id==='generative-model-studio'){
+      history.replaceState(history.state,'','#/playground');
+      id='';
+    }
     if(id===mnistSlug){
       document.title='MNIST VAE — '+site().siteName;
       app.innerHTML='<div class="lab mnist-lab"><div class="lab-top"><a href="#/playground">← Playground</a></div><div data-mnist></div></div>';
       window.MnistLab.mount(app.querySelector('[data-mnist]'));
       return;
     }
-    const isStudio=id===studioSlug;
-    if(id && !isStudio && !Object.hasOwn(labs,id)){
+    if(id && !Object.hasOwn(labs,id)){
       app.innerHTML=pageLead('','404','Experiment not found.')+'<a href="#/playground">All experiments</a>';return;
     }
-    const name=isStudio?'Generative Model Studio':labs[id];
+    const name=labs[id];
     const groups=toolsByTopic.map(([group,tools])=>`<section><h2>${group}</h2>${Object.entries(tools).map(([slug,title])=>
       `<a href="#/playground/${slug}" ${slug===id?'aria-current="page"':''}>${title}</a>`).join('')}</section>`).join('');
     const label='[demo:'+id+']';
@@ -264,14 +267,13 @@
     const matches=publicNotes().filter(n=>n.body.includes(label));
     const note=article||matches.find(n=>n.chapter)||matches[0];
     const source=note?`<a class="small-link" href="#/${article?'articles':'notes'}/${encodeURIComponent(note.slug)}">Read ${article?'article':'note'} ↗</a>`:'';
-    const content=isStudio?Handwriting.markup():id?markdown(label).html:'';
+    const content=id?markdown(label).html:'';
     app.innerHTML=id?`<div class="lab">
       <div class="lab-top"><a href="#/playground">← Playground</a>${source}</div>
       <h1>${esc(name)}</h1>
       <div class="lab-layout">
         <details class="switcher" open><summary>Experiments</summary><nav aria-label="Experiments">
           <a href="#/playground/${mnistSlug}">MNIST VAE</a>
-          <a href="#/playground/${studioSlug}" ${isStudio?'aria-current="page"':''}>Generative Model Studio</a>
           ${groups}</nav></details>
         <div class="workbench">${content}</div>
       </div>
@@ -279,23 +281,19 @@
       <h1>Playground</h1>
       <div class="lab-directory">
         <div class="lab-feature">
-          <a href="#/playground/${mnistSlug}" class="studio-link">
-            <div class="digit-strip" data-mnist-strip aria-hidden="true"></div>
-            <span>MNIST VAE <span aria-hidden="true">↗</span></span>
-          </a><p>Encoding → Sampling → Reconstruction → Loss</p>
-          ${studioLink()}<p>Conditional VAE · UCI Optdigits</p>
+          ${mnistLink()}<p>Encoding → Sampling → Reconstruction → Loss</p>
         </div>
         <nav class="lab-catalog" aria-label="Experiments">${groups}</nav>
       </div>
     </div>`;
-    if(!id){Handwriting.populate(app);window.MnistLab.strip(app.querySelector('[data-mnist-strip]'));return;}
+    if(!id){window.MnistLab.strip(app.querySelector('[data-mnist-strip]'));return;}
     document.title=name+' — '+site().siteName;
     const menu=app.querySelector('.switcher');
     const chosen=menu.querySelector('[aria-current]');
     if(chosen && !narrow.matches)menu.scrollTop=Math.max(0,chosen.offsetTop-menu.clientHeight*.5);
     menu.open=!narrow.matches;
     narrow.onchange=e=>{menu.open=!e.matches;};
-    if(isStudio)Handwriting.mount(app.querySelector('.workbench'));else setupExperiments();
+    setupExperiments();
   }
 
   let releaseFold;
@@ -324,13 +322,13 @@
           ${entries}</section>
         <div class="front-side">
           <section><div class="section-heading"><h2><a href="#/playground">Playground</a></h2></div>
-          ${studioLink()}</section>${courseNavigation()}</div>
+          ${mnistLink()}</section>${courseNavigation()}</div>
       </div>
       ${featured.length?`<section class="home-section"><div class="section-heading"><h2>Featured Articles</h2><a href="#/articles">All articles</a></div>${postRows(featured,'articles')}</section>`:''}
       ${selected?`<section class="home-section"><div class="section-heading"><h2>Selected Projects</h2><a href="#/projects">All projects</a></div>${selected}</section>`:''}
     </div>`;
     releaseFold=window.mountFold(document);
-    Handwriting.populate(app);
+    window.MnistLab.strip(app.querySelector('[data-mnist-strip]'));
   }
   function renderNotes(course='') {
     notesCourse=course;
