@@ -31,7 +31,8 @@
   let articleYear = '';
   let notesCourse = '';
   let notesSort = 'course';
-  let demoObserver;
+  const narrow=window.matchMedia('(max-width: 860px)');
+  let demoObserver, outlineObserver;
   const {courseId, courseName, courses, chapters} = window.SiteContent;
   let toastTimer = 0;
   let editorTimer = 0;
@@ -76,11 +77,16 @@
     return p.startsWith('/') ? p : '/';
   }
   function go(path){ if(location.hash==='#'+path) render(); else location.hash='#'+path; }
-  function brand(name){return esc(name.replace(/\.$/,'').trim() || 'notes')+'<span class="dot">.</span>';}
+  function brand(name){return `<svg class="mark" width="44" height="32" viewBox="0 0 44 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+      <path d="M2 25C13 25 11 6 21 6S29 25 42 25"/>
+      <path d="M2 25C13 25 12 13 19 13S26 25 42 25"/>
+      <path d="M2 25C13 25 13 19 18 19S24 25 42 25"/>
+      <circle cx="33" cy="8" r="3.3" fill="var(--accent-light)" stroke="none"/>
+    </svg>`+esc(name.replace(/\.$/,'').trim() || 'notes')+'<span class="dot">.</span>';}
   function renderNav(path) {
-    const menus=[['Home','/'],['Notes','/notes'],['Articles','/articles'],['Projects','/projects'],['About','/about']];
+    const menus=[['Home','/'],['Notes','/notes'],['Articles','/articles'],['Playground','/playground'],['Projects','/projects'],['About','/about']];
     $('site-brand').innerHTML=brand(site().siteName || 'notes.');
-    $('primary-nav').innerHTML=menus.map(([name,url])=>`<a href="#${url}" ${path===url || path.startsWith(url+'/') && url!=='/' || url==='/notes' && path.startsWith('/courses/') ? 'aria-current="page"':''}>${esc(name)}</a>`).join('') + `<a href="${path.startsWith('/articles') ? CMS_NOTES_URL.replace('/notes','/articles') : CMS_NOTES_URL}" class="nav-write" target="_blank" rel="noopener noreferrer">Write ↗</a>`;
+    $('primary-nav').innerHTML=menus.map(([name,url])=>`<a href="#${url}" ${path===url || path.startsWith(url+'/') && url!=='/' || url==='/notes' && path.startsWith('/courses/') || url==='/playground' && path==='/experiments' ? 'aria-current="page"':''}>${esc(name)}</a>`).join('') + `<a href="${path.startsWith('/articles') ? CMS_NOTES_URL.replace('/notes','/articles') : CMS_NOTES_URL}" class="nav-write" target="_blank" rel="noopener noreferrer">Write ↗</a>`;
     document.title=`${site().siteName || 'notes.'} — ${path==='/'?'Study Notes':path.includes('editor')?'Editor':(path.split('/')[1]||'Notes')}`;
     $('footer-note').textContent='Personal academic notes · '+(localCount() ? 'Local editing preview (not yet published)' : 'Statistics & Machine Learning');
   }
@@ -90,8 +96,40 @@
   function filtersHtml(active='all') {return `<div class="filters" id="note-filters" role="group" aria-label="Note categories">${CATEGORIES.map(x=>`<button type="button" class="filter" data-filter="${x.id}" aria-pressed="${x.id===active}">${x.label}</button>`).join('')}</div>`;}
   const byDate = (a,b) => String(b.date||'').localeCompare(String(a.date||'')) || a.title.localeCompare(b.title) || a.slug.localeCompare(b.slug);
   const publicArticles = () => (DATA.articles || []).filter(a=>a.published && !a.draft).sort(byDate);
+  // Small visual indexes use only the orders and seat counts in the two articles.
+  function articleFigure(slug){
+    if(slug==='pixel-ordering-mnist'){
+      const grid=Array.from({length:81},(_,i)=>{
+        const x=i%9,y=Math.floor(i/9);
+        const ring=Math.max(Math.abs(x-4),Math.abs(y-4));
+        return `<rect x="${x*10+6}" y="${y*10+6}" width="8.5" height="8.5" opacity="${1-ring*.195}"/>`;
+      });
+      return `<svg viewBox="0 0 100 100" aria-hidden="true" fill="currentColor">${grid.join('')}</svg>`;
+    }
+    if(slug==='path-based-crowding-information-review'){
+      // 6 vacant seats, 16 competing riders, equal chances.
+      const dots=Array.from({length:16},(_,i)=>`<circle cx="${17+i%4*22}" cy="${17+Math.floor(i/4)*22}" r="7" fill="${i<6?'currentColor':'none'}"/>`);
+      return `<svg viewBox="0 0 100 100" aria-hidden="true" stroke="currentColor" stroke-width="1.8">${dots.join('')}</svg>`;
+    }
+    return '';
+  }
   function postRows(posts, type='notes') {
-    return posts.map(n=>`<article class="entry"><div class="entry-top"><a class="entry-title" href="#/${type}/${encodeURIComponent(n.slug)}">${esc(n.title)}</a><span class="entry-meta"><time datetime="${esc(n.date||'')}">${esc(n.date||'')}</time>${type==='notes'?` · ${esc(labels[n.category]||n.category||'Note')}`:' · Article'}${sampleNote(n)}${n.localEdit?'<span class="local-mark">Local</span>':''}</span></div>${n.summary?`<p>${esc(n.summary)}</p>`:''}${normalizeTags(n.tags).length?`<p class="entry-tags">${normalizeTags(n.tags).map(t=>`<span>${esc(t)}</span>`).join('')}</p>`:''}</article>`).join('');
+    return posts.map(n=>{
+      const image=type==='articles'?articleFigure(n.slug):'';
+      const title=n.title.match(/^Chapter (\d+) · ([\d.]+(?:–[\d.]+)?) (.+)$/);
+      const chapter=type==='notes'&&title?`<span class="section-num">${esc(title[2])}</span>`:'';
+      const meta=type==='notes'?esc(labels[n.category]||n.category||'Note'):'Article';
+      const tags=normalizeTags(n.tags);
+      return `<article class="entry${image?' illustrated':''}${chapter?' indexed':''}">
+        ${image||chapter}
+        <div class="entry-copy">
+          <a class="entry-title" aria-label="${esc(n.title)}" href="#/${type}/${encodeURIComponent(n.slug)}">${esc(chapter?title[3]:n.title)}</a>
+          <span class="entry-meta"><time datetime="${esc(n.date||'')}">${esc(n.date||'')}</time> · ${meta}${sampleNote(n)}${n.localEdit?'<span class="local-mark">Local</span>':''}</span>
+          ${n.summary?`<p>${esc(n.summary)}</p>`:''}
+          ${tags.length?`<p class="entry-tags">${tags.map(t=>`<span>${esc(t)}</span>`).join('')}</p>`:''}
+        </div>
+      </article>`;
+    }).join('');
   }
   const noteRows = notes => postRows(notes);
   const currentProjects = () => Array.isArray(local.projects) ? local.projects : DATA.projects;
@@ -142,8 +180,8 @@
       <div class="legend"><span><i></i> p(x) = N(0, 1)</span><span><i class="q"></i> q(x) = N(μ, σ²)</span></div>
       <svg class="curve" viewBox="0 0 550 242" role="img" aria-label="Two Gaussian density curves">
         <g stroke="#eef1ec" stroke-width="1"><line x1="31" y1="58" x2="523" y2="58"/><line x1="31" y1="107" x2="523" y2="107"/><line x1="31" y1="156" x2="523" y2="156"/><line x1="31" y1="205" x2="523" y2="205"/></g>
-        <path data-p-curve stroke="#7d9992" stroke-width="2.5" stroke-linecap="round" fill="none"/><path data-q-curve stroke="#79aa43" stroke-width="2.7" stroke-linecap="round" fill="none"/>
-        <g fill="#9da99f" font-size="10" font-family="monospace" text-anchor="middle"><text x="31" y="226">−4</text><text x="154" y="226">−2</text><text x="277" y="226">0</text><text x="400" y="226">2</text><text x="523" y="226">4</text></g>
+        <path data-p-curve stroke-dasharray="7 5" stroke="#7d9992" stroke-width="2.5" stroke-linecap="round" fill="none"/><path data-q-curve stroke="#79aa43" stroke-width="2.7" stroke-linecap="round" fill="none"/>
+        <g fill="#9da99f" font-size="17" font-family="monospace" text-anchor="middle"><text x="31" y="226">−4</text><text x="154" y="226">−2</text><text x="277" y="226">0</text><text x="400" y="226">2</text><text x="523" y="226">4</text></g>
       </svg>
       <div class="controls"><div class="control"><label for="${pre}-mu">Mean μ</label><input type="range" data-mu id="${pre}-mu" min="-2.2" max="2.2" step="0.1" value="1.1"><output data-mu-value for="${pre}-mu">1.1</output></div><div class="control"><label for="${pre}-sigma">Std. dev. σ</label><input type="range" data-sigma id="${pre}-sigma" min="0.6" max="1.8" step="0.05" value="0.85"><output data-sigma-value for="${pre}-sigma">0.85</output></div></div>
       <div class="demo-footer"><button class="reset" type="button" data-reset-plot>Reset ↺</button></div></div>`;
@@ -185,24 +223,121 @@
     const s=site(), image=local.site.heroImageData||s.heroImage;
     return `<aside class="author-sidebar" aria-label="Author and navigation"><div class="author-profile">
       ${image?`<a class="author-photo" href="#/about"><img src="${esc(mediaUrl(image))}" alt="${esc(s.heroAlt||'Study space')}" width="192" height="128"></a>`:''}
-      <div class="author-identity"><a class="author-name" href="#/about">${esc(s.authorName||'songofluna')}</a>${s.affiliation?`<p>${esc(s.affiliation)}</p>`:''}<p class="author-description">${esc(s.introDescription||s.introLabel||'')}</p><a class="author-github" href="${esc(safeUrl(s.githubUrl||'https://github.com/songofluna'))}" target="_blank" rel="noopener noreferrer">GitHub ↗</a></div>
+      <div class="author-identity"><a class="author-name" href="#/about">${esc(s.authorName||'songofluna')}</a>${s.affiliation?`<p>${esc(s.affiliation)}</p>`:''}<p class="author-description">${esc(s.introDescription||s.introLabel||'')}</p></div>
       </div>${s.interests?`<div class="author-interests"><h2>Interests</h2><p>${normalizeTags(s.interests).map(esc).join('<br>')}</p></div>`:''}${extra}</aside>`;
   }
   function publicLayout(content, extra='', className='') {
-    return `<div class="blog-layout ${className}">${authorSidebar(extra)}<div class="blog-content">${content}</div></div>`;
+    return `<div class="blog-layout ${className}">${extra?`<aside class="side-index">${extra}</aside>`:''}<div class="blog-content">${content}</div></div>`;
   }
   function courseNavigation(active='') {
     const all=publicNotes();
     return `<details class="course-nav" open><summary>Courses</summary><nav aria-label="Courses"><a href="#/notes" ${!active?'aria-current="page"':''}>All notes <span>${all.length}</span></a>${courses(all).map(c=>`<a href="#/courses/${encodeURIComponent(c.id)}" ${active===c.id?'aria-current="page"':''}>${esc(c.title)} <span>${c.notes.length}</span></a>`).join('')}</nav></details>`;
   }
+  const studioSlug='generative-model-studio';
+  const mnistSlug='mnist-vae';
+  const toolsByTopic=[
+    ['Distributions', {'normal-kl':'Gaussian KL divergence','empirical-distribution':'Empirical distribution','jensen-log':"Jensen’s inequality"}],
+    ['Inference', {'variational-gaussian':'Gaussian variational families','cavi-gaussian':'Gaussian CAVI','monte-carlo-elbo':'Monte Carlo ELBO'}],
+    ['Sampling', {'monte-carlo-se':'Monte Carlo error','rejection-sampling':'Rejection sampling','markov-chain':'Markov chain','metropolis-hastings':'Metropolis–Hastings','gibbs-gaussian':'Gibbs sampling','mcmc-mixing':'MCMC mixing','langevin-bias':'Langevin dynamics'}],
+    ['Autoregression', {'made-mask-explorer':'MADE masks','pixelcnn-blind-spot':'PixelCNN blind spots','gated-pixelcnn-stacks':'Gated PixelCNN','wavenet-dilation':'WaveNet dilation','pixel-ordering-order-explorer':'Pixel ordering','pixel-ordering-mask-inspector':'Mask inspector'}],
+  ];
+  const labs=Object.fromEntries(toolsByTopic.flatMap(([,items])=>Object.entries(items)));
+  const studioLink = () => `<a href="#/playground/${studioSlug}" class="studio-link">
+      ${Handwriting.strip()}<span>Generative Model Studio <span aria-hidden="true">↗</span></span>
+    </a>`;
+  function renderPlayground(id) {
+    if(id===mnistSlug){
+      document.title='MNIST VAE — '+site().siteName;
+      app.innerHTML='<div class="lab mnist-lab"><div class="lab-top"><a href="#/playground">← Playground</a></div><div data-mnist></div></div>';
+      window.MnistLab.mount(app.querySelector('[data-mnist]'));
+      return;
+    }
+    const isStudio=id===studioSlug;
+    if(id && !isStudio && !Object.hasOwn(labs,id)){
+      app.innerHTML=pageLead('','404','Experiment not found.')+'<a href="#/playground">All experiments</a>';return;
+    }
+    const name=isStudio?'Generative Model Studio':labs[id];
+    const groups=toolsByTopic.map(([group,tools])=>`<section><h2>${group}</h2>${Object.entries(tools).map(([slug,title])=>
+      `<a href="#/playground/${slug}" ${slug===id?'aria-current="page"':''}>${title}</a>`).join('')}</section>`).join('');
+    const label='[demo:'+id+']';
+    const article=publicArticles().find(n=>n.body.includes(label));
+    const matches=publicNotes().filter(n=>n.body.includes(label));
+    const note=article||matches.find(n=>n.chapter)||matches[0];
+    const source=note?`<a class="small-link" href="#/${article?'articles':'notes'}/${encodeURIComponent(note.slug)}">Read ${article?'article':'note'} ↗</a>`:'';
+    const content=isStudio?Handwriting.markup():id?markdown(label).html:'';
+    app.innerHTML=id?`<div class="lab">
+      <div class="lab-top"><a href="#/playground">← Playground</a>${source}</div>
+      <h1>${esc(name)}</h1>
+      <div class="lab-layout">
+        <details class="switcher" open><summary>Experiments</summary><nav aria-label="Experiments">
+          <a href="#/playground/${mnistSlug}">MNIST VAE</a>
+          <a href="#/playground/${studioSlug}" ${isStudio?'aria-current="page"':''}>Generative Model Studio</a>
+          ${groups}</nav></details>
+        <div class="workbench">${content}</div>
+      </div>
+    </div>`:`<div class="lab-index">
+      <h1>Playground</h1>
+      <div class="lab-directory">
+        <div class="lab-feature">
+          <a href="#/playground/${mnistSlug}" class="studio-link">
+            <div class="digit-strip" data-mnist-strip aria-hidden="true"></div>
+            <span>MNIST VAE <span aria-hidden="true">↗</span></span>
+          </a><p>Encoding → Sampling → Reconstruction → Loss</p>
+          ${studioLink()}<p>Conditional VAE · UCI Optdigits</p>
+        </div>
+        <nav class="lab-catalog" aria-label="Experiments">${groups}</nav>
+      </div>
+    </div>`;
+    if(!id){Handwriting.populate(app);window.MnistLab.strip(app.querySelector('[data-mnist-strip]'));return;}
+    document.title=name+' — '+site().siteName;
+    const menu=app.querySelector('.switcher');
+    const chosen=menu.querySelector('[aria-current]');
+    if(chosen && !narrow.matches)menu.scrollTop=Math.max(0,chosen.offsetTop-menu.clientHeight*.5);
+    menu.open=!narrow.matches;
+    narrow.onchange=e=>{menu.open=!e.matches;};
+    if(isStudio)Handwriting.mount(app.querySelector('.workbench'));else setupExperiments();
+  }
+
+  let releaseFold;
   function renderHome() {
     const recent=[...publicNotes().map(n=>({...n,type:'notes'})),...publicArticles().map(n=>({...n,type:'articles'}))].sort(byDate).slice(0,6);
     const featured=publicArticles().filter(a=>a.featured), selected=projectRows(true);
-    app.innerHTML=publicLayout(`${recent.length?'<h1 class="home-title">Recent posts</h1>':''}${recent.length?`<section aria-label="Recent posts">${recent.map(n=>postRows([n],n.type)).join('')}</section>`:''}${featured.length?`<section class="home-section"><div class="section-heading"><h2>Featured Articles</h2><a class="small-link" href="#/articles">All articles →</a></div>${postRows(featured,'articles')}</section>`:''}${selected?`<section class="home-section"><div class="section-heading"><h2>Selected Projects</h2><a href="#/projects" class="small-link">All projects →</a></div>${selected}</section>`:''}`,courseNavigation());
+    const s=site();
+    const entries=recent.map(n=>{
+      const title=n.title.replace(/^Chapter \d+ · /,'');
+      const number=title.match(/^[\d.]+(?:–[\d.]+)?\s+/)?.[0];
+      return `<a class="recent-link" href="#/${n.type}/${encodeURIComponent(n.slug)}">
+        <span>${esc(number|| (n.type==='articles'?'Article':'Note'))}</span>
+        <strong>${esc(number?title.slice(number.length):title)}</strong>
+        <time datetime="${esc(n.date)}">${esc(n.date)}</time></a>`;
+    }).join('');
+    const intro=(s.introLabel||'').split(' / ');
+    app.innerHTML=`<div class="front">
+      <section class="cover">
+        <div class="identity">
+          <h1>${s.introTitle?esc(s.introTitle).replaceAll('\n','<br>'):esc(intro.at(-1)).replace(' &amp; ',' &amp; <br>')}</h1>
+        </div>
+        <button class="fold" type="button" aria-label="곡선을 로고로 모으기" aria-pressed="false"></button>
+      </section>
+      <div class="front-index">
+        <section><div class="section-heading"><h2>Recent posts</h2><div><a href="#/notes">Notes</a><a href="#/articles">Articles</a></div></div>
+          ${entries}</section>
+        <div class="front-side">
+          <section><div class="section-heading"><h2><a href="#/playground">Playground</a></h2></div>
+          ${studioLink()}</section>${courseNavigation()}</div>
+      </div>
+      ${featured.length?`<section class="home-section"><div class="section-heading"><h2>Featured Articles</h2><a href="#/articles">All articles</a></div>${postRows(featured,'articles')}</section>`:''}
+      ${selected?`<section class="home-section"><div class="section-heading"><h2>Selected Projects</h2><a href="#/projects">All projects</a></div>${selected}</section>`:''}
+    </div>`;
+    releaseFold=window.mountFold(document);
+    Handwriting.populate(app);
   }
   function renderNotes(course='') {
     notesCourse=course;
     app.innerHTML=publicLayout(pageLead('',course?courseName(course):'Notes','')+`<div class="page-main"><div class="notes-controls"><div class="search-row"><input id="notes-search" class="search" type="search" value="${esc(notesQuery)}" placeholder="Search notes" aria-label="Search notes"><select id="notes-sort" aria-label="Note order"><option value="course" ${notesSort==='course'?'selected':''}>Course order</option><option value="date" ${notesSort==='date'?'selected':''}>Newest first</option></select></div>${filtersHtml(notesFilter)}<p class="editor-status" id="notes-count" role="status"></p></div><div id="notes-results"></div></div>`,courseNavigation(course));
+    const menu=app.querySelector('.course-nav');
+    menu.open=!narrow.matches;
+    narrow.onchange=e=>{menu.open=!e.matches;};
     updateNotesResults();
   }
   function updateNotesResults() {
@@ -210,6 +345,16 @@
     const q=notesQuery.trim().toLocaleLowerCase();
     const found=publicNotes().filter(n=>(!notesCourse||courseId(n)===notesCourse)&&(notesFilter==='all'||n.category===notesFilter)&&(!q||[n.title,n.summary,n.body,n.chapter,courseName(courseId(n)),...normalizeTags(n.tags),labels[n.category]].join(' ').toLocaleLowerCase().includes(q)));
     box.innerHTML=(notesSort==='date'?noteRows(found.sort(byDate)):courses(found).map(c=>`<section class="course-group" aria-label="${esc(c.title)}">${!notesCourse?`<h2><a href="#/courses/${encodeURIComponent(c.id)}">${esc(c.title)}</a><span>${c.notes.length}</span></h2>`:''}${chapters(c.notes).map(ch=>`<div class="chapter-group">${ch.title?`<h3>${esc(ch.title)}</h3>`:''}${noteRows(ch.notes)}</div>`).join('')}</section>`).join(''))+(!found.length && (q||notesFilter!=='all')?'<p class="no-results">No matching notes.</p>':'');
+    const groups=Array.from(box.querySelectorAll('.chapter-group>h3'));
+    const index=app.querySelector('.side-index');
+    index.querySelector('.chapter-jumps')?.remove();
+    if(groups.length>1){
+      const links=groups.map((heading,i)=>{
+        heading.id='chapter-'+i;
+        return `<a href="#${heading.id}" data-anchor="${heading.id}">${esc(heading.textContent)}</a>`;
+      });
+      index.insertAdjacentHTML('beforeend',`<nav class="chapter-jumps" aria-label="Chapters">${links.join('')}</nav>`);
+    }
     $('notes-count').textContent=publicNotes().length?`${found.length} ${found.length===1?'note':'notes'}`:'';
   }
   function renderLegacyCourse(slug) {
@@ -218,13 +363,15 @@
   }
   function renderArticles() {
     const all=publicArticles(), tags=[...new Set(all.flatMap(a=>normalizeTags(a.tags)))].sort(), years=[...new Set(all.map(a=>a.date.slice(0,4)).filter(Boolean))].sort().reverse();
-    app.innerHTML=publicLayout(pageLead('','Articles','')+`<div class="page-main">${all.length?`<div class="search-row article-search"><input id="articles-search" class="search" type="search" value="${esc(articlesQuery)}" placeholder="Search articles" aria-label="Search articles"><select id="article-year" aria-label="Article year"><option value="">All years</option>${years.map(y=>`<option ${articleYear===y?'selected':''}>${esc(y)}</option>`).join('')}</select></div>${tags.length?`<div class="filters" aria-label="Article tags"><button class="filter" data-article-tag="" aria-pressed="${!articleTag}">All tags</button>${tags.map(t=>`<button class="filter" data-article-tag="${esc(t)}" aria-pressed="${articleTag===t}">${esc(t)}</button>`).join('')}</div>`:''}`:''}<p class="editor-status" id="articles-count" role="status"></p><div id="articles-results"></div></div>`);
+    app.innerHTML=publicLayout(pageLead('','Articles','')+`<div class="page-main">${all.length?`<div class="search-row article-search"><input id="articles-search" class="search" type="search" value="${esc(articlesQuery)}" placeholder="Search articles" aria-label="Search articles"><select id="article-year" ${years.length<=1?'hidden':''} aria-label="Article year"><option value="">All years</option>${years.map(y=>`<option ${articleYear===y?'selected':''}>${esc(y)}</option>`).join('')}</select></div>${tags.length?`<details class="tag-choices" ${articleTag?'open':''}><summary>Tags</summary><div class="filters" aria-label="Article tags"><button class="filter" data-article-tag="" aria-pressed="${!articleTag}">All tags</button>${tags.map(t=>`<button class="filter" data-article-tag="${esc(t)}" aria-pressed="${articleTag===t}">${esc(t)}</button>`).join('')}</div></details>`:''}`:''}<p class="editor-status" id="articles-count" role="status"></p><div id="articles-results"></div></div>`);
     updateArticlesResults();
   }
   function updateArticlesResults() {
     const q=articlesQuery.trim().toLocaleLowerCase(), all=publicArticles();
     const found=all.filter(a=>(!articleTag||normalizeTags(a.tags).includes(articleTag))&&(!articleYear||a.date.startsWith(articleYear))&&(!q||[a.title,a.summary,a.body,...normalizeTags(a.tags)].join(' ').toLocaleLowerCase().includes(q)));
     $('articles-results').innerHTML=postRows(found,'articles')+(!found.length&&(q||articleTag||articleYear)?'<p class="no-results">No matching articles.</p>':'');
+    const summary=app.querySelector('.tag-choices summary');
+    if(summary)summary.textContent=articleTag?'Tags · '+articleTag:'Tags';
     $('articles-count').textContent=all.length?`${found.length} ${found.length===1?'article':'articles'}`:'';
   }
   function inlineMd(raw) {
@@ -316,16 +463,50 @@
     if(!n || (n.draft && !local.notes[slug])) { app.innerHTML=pageLead('404','글을 찾을 수 없습니다.','')+`<div class="page-main"><a href="#/${type}" class="small-link">← ${label}</a></div>`;return; }
     const contents=markdown(n.body), reading=Math.max(1,Math.ceil(String(n.body||'').length/750));
     const toc=contents.headings.filter(x=>x.level<=3);
-    const tocHtml=toc.length?`<details class="article-toc" open><summary>On this page</summary><nav aria-label="On this page">${toc.map(h=>`<a class="toc-level-${h.level}" href="#${h.id}" data-anchor="${h.id}">${inlineMd(h.title)}</a>`).join('')}</nav></details>`:'';
+    const tocLink=h=>`<a class="toc-level-${h.level}" href="#${h.id}" data-anchor="${h.id}">${inlineMd(h.title)}</a>`;
+    const sections=[];
+    for(const h of toc){
+      if(h.level===2||!sections.length)sections.push([h]);
+      else sections.at(-1).push(h);
+    }
+    const outline=sections.map(([main,...sub])=>{
+      if(!sub.length||toc.length<=12)return [main,...sub].map(tocLink).join('');
+      return `<div class="outline-group">${tocLink(main)}<details><summary aria-label="${esc(main.title)} 하위 목차"></summary>${sub.map(tocLink).join('')}</details></div>`;
+    }).join('');
+    const tocHtml=toc.length?`<details class="article-toc" open><summary>On this page</summary><nav aria-label="On this page">${outline}</nav></details>`:'';
+    const heading=isNote?n.title.match(/^(Chapter \d+ · [\d.]+(?:–[\d.]+)?) (.+)$/):null;
     const sequence=isNote?chapters(publicNotes().filter(p=>courseId(p)===courseId(n))).flatMap(c=>c.notes):[];
     const position=sequence.findIndex(p=>p.slug===slug), prev=sequence[position-1], next=sequence[position+1];
-    app.innerHTML=publicLayout(`<div class="article-header"><div class="breadcrumbs"><a href="#/${type}">${label}</a>${isNote?`<span>/</span><a href="#/courses/${encodeURIComponent(courseId(n))}">${esc(courseName(courseId(n)))}</a>`:''}</div><h1 class="post-title">${esc(n.title)}</h1><div class="article-meta"><time datetime="${esc(n.date||'')}">${esc(n.date||'Undated')}</time>${isNote?`<span>${esc(labels[n.category]||'Study Note')}</span>`:''}<span>${reading} min read</span>${n.localEdit?'<span class="local-mark">Local preview</span>':''}${n.draft?'<span class="draft-indicator">Draft</span>':''}${n.sample?'<span class="sample-label">Sample content</span>':''}</div>${normalizeTags(n.tags).length?`<div class="entry-tags post-tags">${normalizeTags(n.tags).map(t=>`<span>${esc(t)}</span>`).join('')}</div>`:''}${n.summary?`<p class="article-deck">${esc(n.summary)}</p>`:''}</div>
+    app.innerHTML=publicLayout(`<div class="article-header"><div class="breadcrumbs"><a href="#/${type}">${label}</a>${isNote?`<span>/</span><a href="#/courses/${encodeURIComponent(courseId(n))}">${esc(courseName(courseId(n)))}</a>`:''}</div><h1 class="post-title">${heading?`<span>${esc(heading[1])} </span>${esc(heading[2])}`:esc(n.title)}</h1><div class="article-meta"><time datetime="${esc(n.date||'')}">${esc(n.date||'Undated')}</time>${isNote?`<span>${esc(labels[n.category]||'Study Note')}</span>`:''}<span>${reading} min read</span>${n.localEdit?'<span class="local-mark">Local preview</span>':''}${n.draft?'<span class="draft-indicator">Draft</span>':''}${n.sample?'<span class="sample-label">Sample content</span>':''}</div>${normalizeTags(n.tags).length?`<div class="entry-tags post-tags">${normalizeTags(n.tags).map(t=>`<span>${esc(t)}</span>`).join('')}</div>`:''}${n.summary?`<p class="article-deck">${esc(n.summary)}</p>`:''}</div>
       <div class="mobile-toc">${tocHtml}</div><article class="article-content" id="rendered-markdown">${n.localEdit?'<div class="notice">이 글의 수정 내용은 현재 브라우저에만 저장되어 있습니다. GitHub에 게시되지 않았습니다.</div>':''}${contents.html}</article>
       ${prev||next?`<nav class="reading-nav" aria-label="Reading order">${prev?`<a href="#/notes/${encodeURIComponent(prev.slug)}"><span>Previous note</span>${esc(prev.title)}</a>`:'<span></span>'}${next?`<a href="#/notes/${encodeURIComponent(next.slug)}"><span>Next note</span>${esc(next.title)}</a>`:''}</nav>`:''}
       <div class="article-side-actions"><a href="#/${type}">← All ${type}</a><button type="button" class="link-button quiet" data-action="copy-link">Copy link</button>${isNote?`<a href="#/studio/edit/${encodeURIComponent(n.slug)}">Edit locally ↗</a>`:''}</div>`,tocHtml,'article-layout');
-    app.querySelector('.mobile-toc details')?.removeAttribute('open');
+    const mobile=app.querySelector('.mobile-toc details');
+    mobile?.removeAttribute('open');
+    mobile?.addEventListener('click',e=>{if(e.target.closest('a'))mobile.open=false;});
     document.title=`${n.title} — ${site().siteName||'notes.'}`;
     setupExperiments();window.Prism?.highlightAllUnder(app);latex(app);
+    if(toc.length && 'IntersectionObserver' in window){
+      const links=app.querySelectorAll('.side-index [data-anchor]');
+      let activeGroup;
+      outlineObserver=new IntersectionObserver(entries=>{
+        if(!entries.some(e=>e.isIntersecting))return;
+        const current=toc.filter(h=>$(h.id)?.getBoundingClientRect().top<=innerHeight*.35).pop();
+        links.forEach(a=>{
+          if(a.dataset.anchor===current?.id){
+            a.setAttribute('aria-current','location');
+            const group=a.closest('.outline-group')?.querySelector('details');
+            if(group!==activeGroup){
+              if(activeGroup)activeGroup.open=false;
+              if(group)group.open=true;
+              activeGroup=group;
+            }
+          }
+          else a.removeAttribute('aria-current');
+        });
+      },{rootMargin:'0px 0px -'+Math.round(innerHeight*.65)+'px 0px'});
+      toc.forEach(h=>outlineObserver.observe($(h.id)));
+    }
   }
   function renderProjects() {
     const rows=projectRows(false), demoNote=publicNotes().find(n=>n.body.includes('[demo:metropolis-hastings]'));
@@ -337,13 +518,13 @@
   }
   function renderAbout() {
     const s=site();
-    app.innerHTML=publicLayout(pageLead('','About','')+`<div class="page-main article-content">${s.about?`<p>${esc(s.about)}</p>`:''}${s.interests?`<h2>Interests</h2><ul>${normalizeTags(s.interests).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}${s.currentlyStudying?`<h2>Currently studying</h2><ul>${normalizeTags(s.currentlyStudying).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}<div class="action-row"><a href="${esc(safeUrl(s.githubUrl||'https://github.com/songofluna'))}" target="_blank" rel="noopener noreferrer" class="small-link">GitHub ↗</a>${s.contactEmail?`<a href="mailto:${esc(s.contactEmail)}" class="small-link">Email ↗</a>`:''}</div></div>`);
+    app.innerHTML=publicLayout(pageLead('','About','')+`<div class="page-main article-content">${s.about?`<p>${esc(s.about)}</p>`:''}${s.interests?`<h2>Interests</h2><ul>${normalizeTags(s.interests).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}${s.currentlyStudying?`<h2>Currently studying</h2><ul>${normalizeTags(s.currentlyStudying).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}<div class="action-row"><a href="${esc(safeUrl(s.githubUrl||'https://github.com/songofluna'))}" target="_blank" rel="noopener noreferrer" class="small-link">GitHub ↗</a>${s.contactEmail?`<a href="mailto:${esc(s.contactEmail)}" class="small-link">Email ↗</a>`:''}</div></div>`,authorSidebar(),'about-layout');
   }
   const studioBanner=()=>`<div class="studio-banner"><strong>Local Studio / Preview mode</strong> — 이 화면에서 작성한 글과 설정은 현재 브라우저에만 저장됩니다. 아직 외부에 게시되지 않으며, 로그인이 필요한 실제 온라인 편집은 <a href="https://app.pagescms.org/" target="_blank" rel="noopener noreferrer">Pages CMS ↗</a>로 연결한 후 사용합니다. ${!persistent?'※ 이 브라우저는 로컬 저장을 허용하지 않습니다.':''}</div>`;
   function renderStudio() {
     const notes=allNotes();
     app.innerHTML=pageLead('Author area','Writing Studio','새 글을 쓰고, 기존 글을 고치고, 미리 볼 수 있습니다. 실제 공개 배포는 GitHub 연결 이후 가능합니다.')+`<div class="studio-surface">${studioBanner()}
-      <div class="studio-actions"><button data-action="new" class="link-button primary">+ New note</button><a href="#/studio/settings" class="link-button">Edit homepage</a><a href="#/studio/projects" class="link-button">Manage projects</a><a href="https://app.pagescms.org/" target="_blank" rel="noopener noreferrer" class="link-button quiet">Open Pages CMS ↗</a><button class="link-button quiet" data-action="export-backup">Download local backup</button><label class="link-button quiet" style="cursor:pointer">Restore backup<input id="import-backup" type="file" accept="application/json,.json" hidden></label></div>
+      <div class="studio-actions"><button data-action="new" class="link-button primary">+ New note</button><a href="#/studio/settings" class="link-button">Edit homepage</a><a href="#/studio/projects" class="link-button">Manage projects</a><a href="https://app.pagescms.org/" target="_blank" rel="noopener noreferrer" class="link-button quiet">Open Pages CMS ↗</a><button class="link-button quiet" data-action="export-backup">Download local backup</button><button type="button" class="link-button quiet" data-action="restore-backup">Restore backup</button><input id="import-backup" type="file" accept="application/json,.json" hidden></div>
       <div class="studio-layout"><div><div class="section-heading"><h2>All Notes <small class="faint" style="font-weight:450;font-size:12px">(${notes.length})</small></h2><span class="sample-label">Editable preview</span></div><div class="studio-list">${notes.map(n=>`<div class="studio-item"><div><h3>${esc(n.title||'제목 없는 글')}</h3><p>${esc(n.date||'')} · ${esc(labels[n.category]||n.category)} · ${n.draft?'<span class="draft-indicator">Draft</span>':'Published in preview'}${n.sample?' · Sample':''}${n.localEdit?' · Local changes':''}</p></div><div class="action-row"><a class="link-button quiet" href="#/studio/edit/${encodeURIComponent(n.slug)}">Edit</a><a class="link-button quiet" href="#/notes/${encodeURIComponent(n.slug)}">View</a></div></div>`).join('')||'<p class="studio-empty">아직 작성한 글이 없습니다.</p>'}</div>
       <div class="action-row" style="margin-top:28px"><button class="link-button quiet" data-action="export-all-md">Export my local .md files</button><button class="link-button quiet" data-action="export-images">Download local images</button><button class="link-button danger" data-action="reset-local">Clear local changes</button></div></div>
       <aside class="studio-side"><h3>Publishing workflow</h3><p><strong>01.</strong> Write and check a note here.</p><p><strong>02.</strong> Export the Markdown file or copy its content.</p><p><strong>03.</strong> Connect your GitHub repository to <a href="https://app.pagescms.org/" target="_blank" rel="noopener noreferrer">Pages CMS</a> to publish directly.</p><p><strong>04.</strong> GitHub Actions rebuilds the public website automatically.</p><hr><h3>Supported content</h3><p>Markdown · LaTeX · fenced code · images · tables · tags · draft / published · local backup · interactive demos</p></aside></div></div>`;
@@ -379,6 +560,7 @@
   }
   function updateEditorPreview(){const el=$('editor-preview');if(!el)return;const body=$('field-body').value; if(window.MathJax?.typesetClear) try{MathJax.typesetClear([el]);}catch{} el.innerHTML=markdown(body).html||'<p class="faint">오른쪽에서 미리 보세요. 글을 작성하면 이곳에 나타납니다.</p>';setupExperiments(el);window.Prism?.highlightAllUnder(el);window.setTimeout(()=>{if($('editor-preview')===el)latex(el);},70);}
   function storeEditor(draft,quiet=false) {
+    clearTimeout(editorTimer);editorTimer=0;
     if(!$('field-body'))return false;
     const obj=readEditor();
     if(!obj.title) {if(!quiet)toast('먼저 제목을 입력해 주세요.');return false;}
@@ -463,8 +645,12 @@
     if(Number.isFinite(height) && height>0)frame.style.height=Math.min(10000,Math.ceil(height))+'px';
   });
   function render() {
-    clearTimeout(editorTimer);
+    if(editorTimer)storeEditor(noteBySlug(lastEditorSlug)?.draft!==false,true);
+    releaseFold?.();
+    releaseFold=null;
+    narrow.onchange=null;
     demoObserver?.disconnect();
+    outlineObserver?.disconnect();
     if(window.MathJax?.typesetClear)window.MathJax.typesetClear([app]);
     const path=route();renderNav(path);
     if(path==='/')renderHome();
@@ -474,6 +660,7 @@
     else if(path==='/articles')renderArticles();
     else if(path.startsWith('/articles/'))renderArticle(path.slice(10),'articles');
     else if(path==='/projects')renderProjects();
+    else if(path==='/playground'||path.startsWith('/playground/'))renderPlayground(path.slice('/playground/'.length));
     else if(path==='/experiments')renderExperiments();
     else if(path==='/about')renderAbout();
     else if(path==='/studio')renderStudio();
@@ -499,6 +686,7 @@
     if(action==='publish-local'){clearTimeout(editorTimer);const obj=storeEditor(false);if(obj)go('/notes/'+obj.slug);return;}
     if(action==='delete-note'){
       if(!confirm('이 글을 이 브라우저에서 삭제할까요? GitHub 저장소의 원본에는 영향이 없습니다.'))return;
+      clearTimeout(editorTimer);editorTimer=0;
       const slug=lastEditorSlug;delete local.notes[slug];if(DATA.notes.some(x=>x.slug===slug)&&!local.deleted.includes(slug))local.deleted.push(slug);saveLocal();go('/studio');toast('Local note removed.');return;
     }
     if(action==='export-md'){const obj=storeEditor(noteBySlug(lastEditorSlug)?.draft!==false);if(obj)downloadMD(obj.slug);return;}
@@ -516,6 +704,7 @@
       const img=local.site.heroImageData;if(!img){toast('새로 업로드한 사진이 없습니다.');return;}downloadFile('hero-photo.webp',dataUriToBlob(img));return;
     }
     if(action==='insert-image'){$('inline-image-file')?.click();return;}
+    if(action==='restore-backup'){$('import-backup').click();return;}
     if(action==='export-backup'){
       downloadFile('academic-notes-local-backup.json',JSON.stringify({exportedAt:new Date().toISOString(),kind:'academic-notes-studio',local},null,2),'application/json');toast('백업을 다운로드했습니다.');return;
     }

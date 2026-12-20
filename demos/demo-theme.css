@@ -1,0 +1,74 @@
+/* Share typography and touch target sizes. Each experiment defines its own
+   palette for labels, buttons, slider thumbs, plots and interactive cells. */
+@font-face {
+  font-family: "Source Sans 3";
+  src: url("../assets/type/sourcesans3.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Bricolage Grotesque";
+  src: url("../assets/type/bricolagegrotesque.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+:root {
+  --ui-font: "Source Sans 3", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
+}
+
+body, main :is(label, .label, .stats, .metrics, .seed, .model, .detail) {
+  font-family: var(--ui-font);
+}
+
+main :is(h1, h2, h3) {
+  font-family: "Bricolage Grotesque", var(--ui-font);
+}
+
+main :is(output, .stats dd, .metric .v) {
+  font-variant-numeric: tabular-nums;
+}
+
+main :is(button:not(.cell, .pixel, .tab), select, input[type=number]) {
+  font-family: var(--ui-font);
+  font-variant-numeric: tabular-nums;
+  border-radius: 3px;
+  min-height: 44px;
+  max-width: 100%;
+  touch-action: manipulation;
+}
+
+main button:disabled {
+  cursor: default;
+}
+
+/* Keep focus visible even at the edges of a narrow iframe. */
+main :is(button:not(.cell, .pixel), input, select, .diagram):focus-visible {
+  outline: 2px solid #557b3e;
+  outline-offset: -3px;
+}
+
+.mh .action.primary:focus-visible {
+  outline-color: white;
+}
+
+main input[type=range] {
+  cursor: pointer;
+  min-height: 44px;
+}
+
+/* Maintain the original MH track color and 5px thickness inside a 44px target. */
+.mh input[type=range] {
+  background: linear-gradient(#e0e9d9, #e0e9d9) center / 100% 5px no-repeat;
+  margin: 0;
+}
+.mh .control-label { margin-bottom: 0; }
+.mh .actions .action { min-width: max-content; }
+.mh .tab { font-family: var(--ui-font); }
+.mh .preset { font-size: 13px; }
+
+@media (max-width: 520px) {
+  main :is(select, input[type=number]) { font-size: 16px; }
+  .mh .metric .k { white-space: normal; }
+  .mh .tabs { gap: 12px; }
+}

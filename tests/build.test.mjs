@@ -261,3 +261,24 @@ test('empty article collection is valid; unexpected errors still fail', async t=
   await put(dir,'content/articles','Not a directory');
   result=build(dir);assert.notEqual(result.status,0);assert.match(result.stderr,/ENOTDIR/);
 });
+
+test('Pages CMS wrapped titles and summaries keep their full text', async t => {
+  const dir = await fixture(t);
+  await mkdir(join(dir,'content/notes'), { recursive:true });
+  await writeFile(join(dir,'content/notes/wrapped.md'), `---
+title: "Review: Based on
+  Test Data"
+summary: 한 줄과
+  다음 줄.
+tags: A, B
+---
+Keep this.
+`);
+  const result = build(dir);
+  assert.equal(result.status,0,result.stderr);
+  const [post] = (await payload(dir)).notes;
+  assert.equal(post.title,'Review: Based on Test Data');
+  assert.equal(post.summary,'한 줄과 다음 줄.');
+  assert.deepEqual(post.tags,['A','B']);
+  assert.equal(post.body,'Keep this.');
+});

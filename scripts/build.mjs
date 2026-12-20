@@ -35,7 +35,14 @@ function parsePost(text, filename) {
       const list = [];
       while (i+1<lines.length && /^\s+-\s/.test(lines[i+1])) list.push(decodeScalar(lines[++i].replace(/^\s+-\s*/,'')));
       meta[key] = list;
-    } else meta[key] = decodeScalar(raw);
+    } else {
+      // Pages CMS wraps plain and quoted scalars with indented continuations.
+      let value = raw;
+      while (i+1 < lines.length && /^\s+\S/.test(lines[i+1])) {
+        value += ' ' + lines[++i].trim();
+      }
+      meta[key] = decodeScalar(value);
+    }
   }
   const slug = String(meta.slug || filename.split('/').pop().replace(/\.md$/,'')).trim();
   if (!/^[a-z0-9-]+$/.test(slug)) throw new Error(`Invalid slug: ${slug}`);
