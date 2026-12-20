@@ -1,5 +1,4 @@
 /* Model lab. Keep the reader's input, latent point and reconstruction in view together. */
-.lab-feature .studio-link + p + .studio-link{margin-top:34px}
 .mnist-lab{position:relative;font-variant-numeric:tabular-nums}
 .mnist-lab button{padding:6px 12px;background:white;border:1px solid var(--control);border-radius:3px;min-height:42px;font-weight:550;font-size:15px}
 .mnist-lab button:enabled:hover{border-color:var(--accent);color:var(--accent-hover);background:var(--wash)}
