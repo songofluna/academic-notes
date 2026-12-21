@@ -1,7 +1,8 @@
 ---
 slug: first-note
-title: 첫 번째 테스트 노트
+title: Metropolis–Hastings Sampling in One and Two Dimensions
 date: 2026-10-24
+summary: "Proposal scale and chain mixing"
 category: probability
 draft: false
 sample: false

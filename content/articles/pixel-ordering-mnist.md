@@ -2,7 +2,7 @@
 slug: pixel-ordering-mnist
 title: "프로젝트: Does Pixel Ordering Matter in Autoregressive Image Generation?"
 date: 2026-12-11
-summary: Comparing raster and spiral pixel orderings on MNIST and shifted MNIST.
+summary: "Raster vs. spiral order on MNIST"
 tags: PixelCNN, MNIST, Autoregressive Models
 published: true
 featured: false
