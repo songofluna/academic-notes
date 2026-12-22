@@ -142,6 +142,15 @@ input[type=range]{width:100%;min-height:44px;accent-color:#87b657;margin:0}
 .math-block mjx-container[display=true]{margin:12px auto!important;width:max-content;min-width:100%;padding:2px 0}
 .article-content img{display:block;max-height:680px;margin:26px auto;object-fit:contain}
 .table-scroll{max-width:100%;overflow-x:auto;margin:27px 0}
+.pdf-attachment,.pdf-info,.pdf-actions{display:flex;align-items:center}
+.pdf-attachment{flex-wrap:wrap;justify-content:space-between;gap:8px 20px;margin:0 0 24px;padding:12px 18px;background:var(--wash);border:1px solid var(--line);border-radius:8px;font-size:15px}
+.pdf-info{gap:8px;font-weight:550;font-variant-numeric:tabular-nums}
+.pdf-info svg{color:var(--accent)}
+.pdf-actions{gap:20px;flex-wrap:wrap}
+.pdf-actions a{padding:8px 0;font-weight:550;color:var(--accent-hover)}
+.pdf-actions a:hover{text-decoration:underline}
+.pdf-attachment ~ .article-content>p:first-child>a>img{max-height:none;width:100%;height:auto;border:1px solid var(--line);border-radius:6px}
+@media(max-width:480px){.pdf-attachment{padding:14px 16px 8px}.pdf-actions{width:100%;justify-content:space-between}}
 .article-content table{border-collapse:collapse;min-width:100%;font-size:15px;line-height:1.75}
 .article-content th,.article-content td{text-align:left;padding:11px 14px;border-bottom:1px solid var(--line);min-width:110px}
 .article-content th{background:#f8f9f8;font-weight:600}

@@ -166,6 +166,45 @@ async function put(dir, path, text) {
   await mkdir(dirname(join(dir,path)), {recursive:true});
   await writeFile(join(dir,path), typeof text==='string'?text:JSON.stringify(text));
 }
+
+test('PDF attachments keep relative paths and stay out of the JavaScript bundle', async t => {
+  const dir = await fixture(t);
+  const path = 'assets/notes/생성모델 01 (1).pdf';
+  const bytes = '%PDF-1.7\nPDF_BYTES_SENTINEL\n%%EOF';
+  await put(dir, path, bytes);
+  await put(dir, 'content/notes/example.md', '---\ntitle: Notes\nattachment: "/' + path + '"\nattachmentPages: 14\n---\n');
+  await put(dir, 'content/articles/example.md', '---\ntitle: Article\npublished: true\nattachment: ' + path + '\n---\nBody');
+  await put(dir, 'content/notes/draft.md', '---\ntitle: Draft\ndraft: true\nattachment: assets/notes/draft.pdf\n---\n');
+  const result = build(dir);
+  assert.equal(result.status, 0, result.stderr);
+  const data = await payload(dir);
+  assert.equal(data.notes.length, 1);
+  assert.equal(data.notes[0].attachment, path);
+  assert.equal(data.notes[0].attachmentPages, 14);
+  assert.equal(data.articles[0].attachment, path);
+  assert.equal(data.articles[0].attachmentPages, undefined);
+  assert.equal(await readFile(join(dir, 'dist', path), 'utf8'), bytes);
+  assert.doesNotMatch(await readFile(join(dir, 'dist/site-data.js'), 'utf8'), /PDF_BYTES_SENTINEL|draft\.pdf/);
+});
+
+test('PDF metadata excludes unsafe paths, non-PDF files, lists and invalid page counts', async t => {
+  const dir = await fixture(t);
+  const bad = ['https://example.org/a.pdf', '//assets/a.pdf', 'assets/../a.pdf',
+    'assets/%2e%2e/a.pdf', 'assets/a.pdf?query', 'assets/a.html', 'assets/<b>.pdf', '[assets/a.pdf]'];
+  for (const [i,path] of bad.entries()) {
+    await put(dir, 'content/notes/path-' + i + '.md', '---\ntitle: Invalid\nattachment: ' + path + '\nattachmentPages: 1\n---\n');
+  }
+  for (const [i,count] of ['0', '-1', '1.5', 'true', '[2]', '9007199254740992'].entries()) {
+    await put(dir, 'content/articles/count-' + i + '.md', '---\ntitle: Invalid count\npublished: true\nattachment: assets/notes/a.PDF\nattachmentPages: ' + count + '\n---\n');
+  }
+  const result = build(dir);
+  assert.equal(result.status, 0, result.stderr);
+  const data = await payload(dir);
+  for (const note of data.notes) assert.equal(note.attachment, undefined);
+  for (const post of data.articles) assert.equal(post.attachment, 'assets/notes/a.PDF');
+  for (const post of [...data.notes, ...data.articles]) assert.equal(post.attachmentPages, undefined);
+});
+
 test('articles publish explicitly, isolate slugs from notes and preserve Markdown bytes', async t => {
   const dir=await fixture(t);
   const body=String.raw`## 수식

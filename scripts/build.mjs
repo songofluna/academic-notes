@@ -18,6 +18,21 @@ function decodeScalar(s) {
   if (value.startsWith('[') && value.endsWith(']')) return value.slice(1, -1).split(',').map(x=>decodeScalar(x));
   return value.replace(/\s+#.*$/, '');
 }
+// Store only repository-relative PDF paths so links also work under a Pages subpath.
+function pdfFields({attachment, attachmentPages}) {
+  if (typeof attachment !== 'string') return {};
+  const path = attachment.trim().replace(/^\/assets\//, 'assets/');
+  if (!path.startsWith('assets/') || !/\.pdf$/i.test(path)) return {};
+  const validPart = part => !part.startsWith('.') && part === part.trim() && /^[\p{L}\p{M}\p{N}_ ().-]+$/u.test(part);
+  if (!path.split('/').every(validPart)) return {};
+  const fields = {attachment: path};
+  const pages = Number(attachmentPages);
+  if (typeof attachmentPages === 'string' && /^[1-9]\d*$/.test(attachmentPages) && Number.isSafeInteger(pages)) {
+    fields.attachmentPages = pages;
+  }
+  return fields;
+}
+
 function parsePost(text, filename) {
   const match = text.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?/);
   if (!match) throw new Error(`Missing YAML frontmatter in ${filename}`);
@@ -53,6 +68,7 @@ function parsePost(text, filename) {
     date: String(meta.date || '').slice(0,10),
     category: String(meta.category || 'probability'),
     summary: String(meta.summary || ''),
+    ...pdfFields(meta),
     tags: (Array.isArray(meta.tags) ? meta.tags : String(meta.tags || '').split(',')).map(s=>String(s).trim()).filter(Boolean),
     draft: meta.draft === true || meta.draft === 'true',
     sample: meta.sample === true || meta.sample === 'true',

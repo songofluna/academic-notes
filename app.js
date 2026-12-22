@@ -113,18 +113,37 @@
     }
     return '';
   }
+  function pdfUrl(n) {
+    const path=String(n.attachment||'');
+    if(!path.startsWith('assets/') || !/\.pdf$/i.test(path))return '';
+    const parts=path.split('/');
+    if(!parts.every(part=>!part.startsWith('.') && part.trim()===part && /^[\p{L}\p{M}\p{N}_ ().-]+$/u.test(part)))return '';
+    return parts.map(encodeURIComponent).join('/');
+  }
+  const isHandwritten = n => !!pdfUrl(n) && /^Chapter \d+ · Handwritten Notes$/.test(n.title);
+  const pageCount = n => Number.isSafeInteger(n.attachmentPages) && n.attachmentPages>0
+    ? ` · ${n.attachmentPages} ${n.attachmentPages===1?'page':'pages'}` : '';
+  function attachmentCard(n) {
+    const url=pdfUrl(n);
+    if(!url)return '';
+    return `<div class="pdf-attachment">
+      <span class="pdf-info"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M5 2h9l5 5v15H5zM14 2v6h5M8 12h8M8 16h6"/></svg>PDF${pageCount(n)}</span>
+      <div class="pdf-actions"><a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open PDF <span aria-hidden="true">↗</span></a><a href="${esc(url)}" download>Download <span aria-hidden="true">↓</span></a></div>
+    </div>`;
+  }
   function postRows(posts, type='notes') {
     return posts.map(n=>{
       const image=type==='articles'?articleFigure(n.slug):'';
       const title=n.title.match(/^Chapter (\d+) · ([\d.]+(?:–[\d.]+)?) (.+)$/);
-      const chapter=type==='notes'&&title?`<span class="section-num">${esc(title[2])}</span>`:'';
+      const index=type==='notes' && (title?.[2] || (pdfUrl(n)?'PDF':''));
+      const chapter=index?`<span class="section-num">${esc(index)}</span>`:'';
       const meta=type==='notes'?esc(labels[n.category]||n.category||'Note'):'Article';
       const tags=normalizeTags(n.tags);
       return `<article class="entry${image?' illustrated':''}${chapter?' indexed':''}">
         ${image||chapter}
         <div class="entry-copy">
-          <a class="entry-title" aria-label="${esc(n.title)}" href="#/${type}/${encodeURIComponent(n.slug)}">${esc(chapter?title[3]:n.title)}</a>
-          <span class="entry-meta"><time datetime="${esc(n.date||'')}">${esc(n.date||'')}</time> · ${meta}${sampleNote(n)}${n.localEdit?'<span class="local-mark">Local</span>':''}</span>
+          <a class="entry-title" aria-label="${esc(n.title)}" href="#/${type}/${encodeURIComponent(n.slug)}">${esc(chapter&&title?title[3]:n.title)}</a>
+          <span class="entry-meta"><time datetime="${esc(n.date||'')}">${esc(n.date||'')}</time> · ${meta}${pdfUrl(n)?pageCount(n):''}${sampleNote(n)}${n.localEdit?'<span class="local-mark">Local</span>':''}</span>
           ${n.summary?`<p>${esc(n.summary)}</p>`:''}
           ${tags.length?`<p class="entry-tags">${tags.map(t=>`<span>${esc(t)}</span>`).join('')}</p>`:''}
         </div>
@@ -302,10 +321,10 @@
     const featured=publicArticles().filter(a=>a.featured), selected=projectRows(true);
     const s=site();
     const entries=recent.map(n=>{
-      const title=n.title.replace(/^Chapter \d+ · /,'');
+      const title=isHandwritten(n)&&n.chapter?n.chapter.replace(/^Chapter \d+\. /,'')+' · Handwritten Notes':n.title.replace(/^Chapter \d+ · /,'');
       const number=title.match(/^[\d.]+(?:–[\d.]+)?\s+/)?.[0];
       return `<a class="recent-link" href="#/${n.type}/${encodeURIComponent(n.slug)}">
-        <span>${esc(number|| (n.type==='articles'?'Article':'Note'))}</span>
+        <span>${esc(number|| (pdfUrl(n)?'PDF':n.type==='articles'?'Article':'Note'))}</span>
         <strong>${esc(number?title.slice(number.length):title)}</strong>
         <time datetime="${esc(n.date)}">${esc(n.date)}</time></a>`;
     }).join('');
@@ -460,7 +479,8 @@
     const n=isNote?noteBySlug(slug):publicArticles().find(a=>a.slug===slug);
     if(!n || (n.draft && !local.notes[slug])) { app.innerHTML=pageLead('404','글을 찾을 수 없습니다.','')+`<div class="page-main"><a href="#/${type}" class="small-link">← ${label}</a></div>`;return; }
     const contents=markdown(n.body), reading=Math.max(1,Math.ceil(String(n.body||'').length/750));
-    const toc=contents.headings.filter(x=>x.level<=3);
+    const handwritten=isHandwritten(n);
+    const toc=handwritten&&contents.headings.length<=1?[]:contents.headings.filter(x=>x.level<=3);
     const tocLink=h=>`<a class="toc-level-${h.level}" href="#${h.id}" data-anchor="${h.id}">${inlineMd(h.title)}</a>`;
     const sections=[];
     for(const h of toc){
@@ -472,10 +492,11 @@
       return `<div class="outline-group">${tocLink(main)}<details><summary aria-label="${esc(main.title)} 하위 목차"></summary>${sub.map(tocLink).join('')}</details></div>`;
     }).join('');
     const tocHtml=toc.length?`<details class="article-toc" open><summary>On this page</summary><nav aria-label="On this page">${outline}</nav></details>`:'';
-    const heading=isNote?n.title.match(/^(Chapter \d+ · [\d.]+(?:–[\d.]+)?) (.+)$/):null;
+    const heading=handwritten&&n.chapter?[null,n.chapter,'Handwritten Notes']:isNote?n.title.match(/^(Chapter \d+ · [\d.]+(?:–[\d.]+)?) (.+)$/):null;
     const sequence=isNote?chapters(publicNotes().filter(p=>courseId(p)===courseId(n))).flatMap(c=>c.notes):[];
     const position=sequence.findIndex(p=>p.slug===slug), prev=sequence[position-1], next=sequence[position+1];
-    app.innerHTML=publicLayout(`<div class="article-header"><div class="breadcrumbs"><a href="#/${type}">${label}</a>${isNote?`<span>/</span><a href="#/courses/${encodeURIComponent(courseId(n))}">${esc(courseName(courseId(n)))}</a>`:''}</div><h1 class="post-title">${heading?`<span>${esc(heading[1])} </span>${esc(heading[2])}`:esc(n.title)}</h1><div class="article-meta"><time datetime="${esc(n.date||'')}">${esc(n.date||'Undated')}</time>${isNote?`<span>${esc(labels[n.category]||'Study Note')}</span>`:''}<span>${reading} min read</span>${n.localEdit?'<span class="local-mark">Local preview</span>':''}${n.draft?'<span class="draft-indicator">Draft</span>':''}${n.sample?'<span class="sample-label">Sample content</span>':''}</div>${normalizeTags(n.tags).length?`<div class="entry-tags post-tags">${normalizeTags(n.tags).map(t=>`<span>${esc(t)}</span>`).join('')}</div>`:''}${n.summary?`<p class="article-deck">${esc(n.summary)}</p>`:''}</div>
+    app.innerHTML=publicLayout(`<div class="article-header"><div class="breadcrumbs"><a href="#/${type}">${label}</a>${isNote?`<span>/</span><a href="#/courses/${encodeURIComponent(courseId(n))}">${esc(courseName(courseId(n)))}</a>`:''}</div><h1 class="post-title">${heading?`<span>${esc(heading[1])} </span>${esc(heading[2])}`:esc(n.title)}</h1><div class="article-meta"><time datetime="${esc(n.date||'')}">${esc(n.date||'Undated')}</time>${isNote?`<span>${esc(labels[n.category]||'Study Note')}</span>`:''}${handwritten?'':`<span>${reading} min read</span>`}${n.localEdit?'<span class="local-mark">Local preview</span>':''}${n.draft?'<span class="draft-indicator">Draft</span>':''}${n.sample?'<span class="sample-label">Sample content</span>':''}</div>${normalizeTags(n.tags).length?`<div class="entry-tags post-tags">${normalizeTags(n.tags).map(t=>`<span>${esc(t)}</span>`).join('')}</div>`:''}${n.summary?`<p class="article-deck">${esc(n.summary)}</p>`:''}</div>
+      ${attachmentCard(n)}
       <div class="mobile-toc">${tocHtml}</div><article class="article-content" id="rendered-markdown">${n.localEdit?'<div class="notice">이 글의 수정 내용은 현재 브라우저에만 저장되어 있습니다. GitHub에 게시되지 않았습니다.</div>':''}${contents.html}</article>
       ${prev||next?`<nav class="reading-nav" aria-label="Reading order">${prev?`<a href="#/notes/${encodeURIComponent(prev.slug)}"><span>Previous note</span>${esc(prev.title)}</a>`:'<span></span>'}${next?`<a href="#/notes/${encodeURIComponent(next.slug)}"><span>Next note</span>${esc(next.title)}</a>`:''}</nav>`:''}
       <div class="article-side-actions"><a href="#/${type}">← All ${type}</a><button type="button" class="link-button quiet" data-action="copy-link">Copy link</button>${isNote?`<a href="#/studio/edit/${encodeURIComponent(n.slug)}">Edit locally ↗</a>`:''}</div>`,tocHtml,'article-layout');
@@ -614,7 +635,7 @@
   function yamlString(x){return JSON.stringify(String(x ?? ''));}
   function noteMarkdown(n) {
     const fm=[['slug',n.slug],['title',n.title],['date',n.date],['category',n.category],['summary',n.summary],['tags',normalizeTags(n.tags).join(', ')]].map(([k,v])=>`${k}: ${yamlString(v)}`);
-    for(const key of ['course','section','chapter','order']) if(n[key] != null && n[key] !== '') fm.push(`${key}: ${yamlString(n[key])}`);
+    for(const key of ['course','section','chapter','order','attachment','attachmentPages']) if(n[key] != null && n[key] !== '') fm.push(`${key}: ${yamlString(n[key])}`);
     return `---\n${fm.join('\n')}\ndraft: ${n.draft===true}\nsample: false\n---\n\n${n.body||''}\n`;
   }
   function downloadMD(slug){const n=noteBySlug(slug);if(!n){toast('글을 찾을 수 없습니다.');return;} downloadFile(`${n.slug}.md`,noteMarkdown(n),'text/markdown;charset=utf-8');toast('Markdown 파일을 내려받았습니다. 실제 게시하려면 CMS에 저장하세요.');}

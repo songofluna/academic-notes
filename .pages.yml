@@ -57,7 +57,7 @@ content:
       - name: order
         label: Reading order (optional)
         type: number
-        description: 'Order within a chapter: 1, 2, 3. Empty values sort by title.'
+        description: 'Order within a chapter: 0 for handwritten notes, then 1, 2, 3. Empty values sort by title.'
       - name: summary
         label: Summary
         type: text
@@ -70,6 +70,18 @@ content:
       - name: sample
         label: Show "Sample" label
         type: boolean
+      - name: attachment
+        label: PDF attachment
+        type: file
+        description: 'Select or upload one PDF. Files in this repository are public, even for drafts.'
+        options:
+          path: assets/notes
+          extensions: [pdf]
+      - name: attachmentPages
+        label: PDF page count (optional)
+        type: number
+        options:
+          min: 1
       - name: body
         label: Article (Markdown, LaTeX)
         type: code
@@ -101,6 +113,18 @@ content:
       - { name: tags, label: "Tags (comma-separated)", type: string }
       - { name: published, label: Published, type: boolean, default: false }
       - { name: featured, label: Featured on home, type: boolean, default: false }
+      - name: attachment
+        label: PDF attachment
+        type: file
+        description: 'Select or upload one PDF. Files in this repository are public, even for drafts.'
+        options:
+          path: assets/notes
+          extensions: [pdf]
+      - name: attachmentPages
+        label: PDF page count (optional)
+        type: number
+        options:
+          min: 1
       - name: body
         label: Article (Markdown, LaTeX)
         type: code
