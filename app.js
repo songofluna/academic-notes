@@ -120,7 +120,7 @@
     if(!parts.every(part=>!part.startsWith('.') && part.trim()===part && /^[\p{L}\p{M}\p{N}_ ().-]+$/u.test(part)))return '';
     return parts.map(encodeURIComponent).join('/');
   }
-  const isHandwritten = n => !!pdfUrl(n) && /^Chapter \d+ · Handwritten Notes$/.test(n.title);
+  const isHandwritten = n => !!pdfUrl(n) && n.title.endsWith(' · Handwritten Notes');
   const pageCount = n => Number.isSafeInteger(n.attachmentPages) && n.attachmentPages>0
     ? ` · ${n.attachmentPages} ${n.attachmentPages===1?'page':'pages'}` : '';
   function attachmentCard(n) {
