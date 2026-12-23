@@ -528,8 +528,7 @@
     }
   }
   function renderProjects() {
-    const rows=projectRows(false), demoNote=publicNotes().find(n=>n.body.includes('[demo:metropolis-hastings]'));
-    app.innerHTML=publicLayout(pageLead('','Projects','')+`<div class="page-main">${rows}<section class="home-section"><h2>Interactive experiments</h2><article class="project-entry"><h3><a href="demos/metropolis-hastings.html" target="_blank" rel="noopener noreferrer">Metropolis–Hastings ↗</a></h3><p class="meta">JavaScript · Monte Carlo</p><div class="project-links">${demoNote?`<a href="#/notes/${encodeURIComponent(demoNote.slug)}" class="small-link">Study note →</a>`:''}<a href="#/playground" class="small-link">All experiments →</a></div></article></section></div>`);
+    app.innerHTML=publicLayout(pageLead('','Projects','')+`<div class="page-main">${projectRows(false)}</div>`);
   }
   function renderExperiments() {
     app.innerHTML=publicLayout(pageLead('','Experiments','')+`<div class="page-main"><h2>Normal distributions</h2>${experimentHtml('experiments')}<section class="mh-listing">${mhDemoHtml()}</section></div>`);
