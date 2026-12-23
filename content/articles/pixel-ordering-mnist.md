@@ -7,6 +7,8 @@ tags: PixelCNN, MNIST, Autoregressive Models
 published: true
 featured: false
 ---
+[GitHub에서 실험 코드와 결과 보기 ↗](https://github.com/songofluna/pixelcnn-mnist-ordering)
+
 ## 1. Motivation
 
 PixelCNN은 이미지의 픽셀을 일정한 순서에 따라 하나씩 생성하는 autoregressive generative model이다. 일반적으로는 이미지의 왼쪽 위에서 시작해 오른쪽으로 이동하고, 한 행이 끝나면 다음 행으로 내려가는 Raster Order를 사용한다.

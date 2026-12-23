@@ -3,6 +3,7 @@
     "title": "Does Pixel Ordering Matter in Autoregressive Image Generation?",
     "description": "Comparing raster and spiral pixel orderings on MNIST and shifted MNIST.",
     "stack": "PixelCNN · MNIST",
-    "url": "#/articles/pixel-ordering-mnist"
+    "url": "#/articles/pixel-ordering-mnist",
+    "githubUrl": "https://github.com/songofluna/pixelcnn-mnist-ordering"
   }
 ]
