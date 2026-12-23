@@ -319,7 +319,8 @@
   function renderHome() {
     const recent=[...publicNotes().map(n=>({...n,type:'notes'})),...publicArticles().map(n=>({...n,type:'articles'}))].sort(byDate).slice(0,6);
     const featured=publicArticles().filter(a=>a.featured), selected=projectRows(true);
-    const s=site();
+    // Only the Studio preview should display a browser-local heading.
+    const s=location.hash==='#/?preview=studio' ? site() : DATA.site;
     const entries=recent.map(n=>{
       const title=isHandwritten(n)&&n.chapter?n.chapter.replace(/^Chapter \d+\. /,'')+' · Handwritten Notes':n.title.replace(/^Chapter \d+ · /,'');
       const number=title.match(/^[\d.]+(?:–[\d.]+)?\s+/)?.[0];
@@ -598,7 +599,7 @@
   function renderSettings() {
     const s=site();
     app.innerHTML=pageLead('Writing Studio / Settings','Edit homepage','소개 문구와 홈페이지 사진을 수정합니다. 변경 사항은 온라인 사이트가 아니라 지금 사용 중인 브라우저에만 반영됩니다.')+`<div class="settings-layout">${studioBanner()}
-      <div class="editor-actions" style="margin:22px 0 29px"><button data-action="save-settings" class="link-button primary">Save locally</button><button data-action="export-settings" class="link-button quiet">Export site.json</button><a href="#/" class="link-button quiet">Preview homepage ↗</a></div>
+      <div class="editor-actions" style="margin:22px 0 29px"><button data-action="save-settings" class="link-button primary">Save locally</button><button data-action="export-settings" class="link-button quiet">Export site.json</button><a href="#/?preview=studio" class="link-button quiet">Preview homepage ↗</a></div>
       <div class="form-grid">${field('setting-name','Site name',s.siteName)}${field('setting-label','Intro label',s.introLabel)}</div>
       ${field('setting-title','Homepage heading / 줄바꿈 가능',s.introTitle,{textarea:true,rows:2})}
       ${field('setting-description','Intro description',s.introDescription,{textarea:true,rows:4})}
