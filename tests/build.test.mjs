@@ -321,3 +321,24 @@ Keep this.
   assert.deepEqual(post.tags,['A','B']);
   assert.equal(post.body,'Keep this.');
 });
+
+test('changing a project link refreshes the site data URL', async t => {
+  const dir = await fixture(t);
+  async function dataUrl() {
+    const result = build(dir);
+    assert.equal(result.status, 0, result.stderr);
+    const html = await readFile(join(dir, 'dist/index.html'), 'utf8');
+    const src = html.match(/src="(site-data\.js\?v=[a-f0-9]+)"/);
+    assert.ok(src, 'The page should load versioned site data');
+    return src[1];
+  }
+
+  const projects = join(dir, 'data/projects.json');
+  await writeFile(projects, JSON.stringify([{ title: 'PixelCNN', url: '#/articles/pixel-ordering-mnist' }]));
+  const before = await dataUrl();
+  assert.equal(await dataUrl(), before);
+  const githubUrl = 'https://github.com/songofluna/pixelcnn-mnist-ordering';
+  await writeFile(projects, JSON.stringify([{ title: 'PixelCNN', url: '#/articles/pixel-ordering-mnist', githubUrl }]));
+  assert.notEqual(await dataUrl(), before);
+  assert.equal((await payload(dir)).projects[0].githubUrl, githubUrl);
+});
