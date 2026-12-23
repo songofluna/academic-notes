@@ -154,7 +154,7 @@
   const currentProjects = () => Array.isArray(local.projects) ? local.projects : DATA.projects;
   function projectRows(short=false) {
     const projects=currentProjects().filter(p=>!p.sample && (!short || p.selected===true));
-    return projects.map(p=>`<article class="${short?'project':'project-entry'}"><h3>${p.url?`<a href="${esc(safeUrl(p.url))}" target="_blank" rel="noopener noreferrer">${esc(p.title)} ↗</a>`:esc(p.title)}</h3>${p.description?`<p>${esc(p.description)}</p>`:''}${p.stack?`<p class="meta">${esc(p.stack)}</p>`:''}<div class="project-links">${[['GitHub',p.githubUrl],['Demo',p.demoUrl]].filter(([,url])=>url).map(([label,url])=>`<a href="${esc(safeUrl(url))}" class="small-link" target="_blank" rel="noopener noreferrer">${label} ↗</a>`).join('')}</div></article>`).join('');
+    return projects.map(p=>`<article class="${short?'project':'project-entry'}"><h3>${p.url?`<a href="${esc(safeUrl(p.url))}" target="_blank" rel="noopener noreferrer">${esc(p.title)} ↗</a>`:esc(p.title)}</h3>${p.description?`<p>${esc(p.description)}</p>`:''}${p.stack?`<p class="meta">${esc(p.stack)}</p>`:''}<div class="project-links">${[['Github',p.githubUrl],['Demo ↗',p.demoUrl]].filter(([,url])=>url).map(([label,url])=>`<a href="${esc(safeUrl(url))}" class="small-link" target="_blank" rel="noopener noreferrer">${label}</a>`).join('')}</div></article>`).join('');
   }
   // Metropolis–Hastings is packaged as a self-contained, dependency-free iframe.
   // Use [demo:metropolis-hastings] on its own line in a study note to embed it.

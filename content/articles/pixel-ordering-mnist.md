@@ -7,7 +7,7 @@ tags: PixelCNN, MNIST, Autoregressive Models
 published: true
 featured: false
 ---
-[GitHub에서 실험 코드와 결과 보기 ↗](https://github.com/songofluna/pixelcnn-mnist-ordering)
+[Github](https://github.com/songofluna/pixelcnn-mnist-ordering)
 
 ## 1. Motivation
 
